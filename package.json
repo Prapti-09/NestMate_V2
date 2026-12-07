@@ -19,6 +19,7 @@
     "prisma:migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
     "prisma:migrate:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
     "seed:admin": "npm run seed:admin --workspace=@nestmate/api",
+    "seed:admin:prod": "node apps/api/dist/scripts/seed-admin.js",
     "seed:demo": "npm run seed:demo --workspace=@nestmate/api"
   },
   "engines": {

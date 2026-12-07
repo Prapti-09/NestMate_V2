@@ -34,7 +34,7 @@ Every push to `main` or pull request automatically runs [`.github/workflows/ci.y
    - `EMAIL_DRIVER=smtp` + SMTP credentials
 4. Once `nestmate-v2-api` deploys, open a one-off shell in Render and run:
    ```bash
-   SUPER_ADMIN_EMAIL=admin@yourdomain.com npm run seed:admin
+   SUPER_ADMIN_EMAIL=admin@yourdomain.com npm run seed:admin:prod
    ```
    Save the generated one-time Super Admin password immediately, sign in, and rotate it. **Do NOT run `seed:demo` in production** unless launching a dedicated demo sandbox.
 
