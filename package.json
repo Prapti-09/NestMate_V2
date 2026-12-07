@@ -1,0 +1,27 @@
+{
+  "name": "nestmate-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "NestMate 2.0 — Mumbai-first student accommodation marketplace and independent-living ecosystem",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@nestmate/shared && npm run build --workspace=@nestmate/api && npm run build --workspace=@nestmate/web",
+    "dev:api": "npm run dev --workspace=@nestmate/api",
+    "dev:web": "npm run dev --workspace=@nestmate/web",
+    "lint": "npm run lint --workspace=@nestmate/shared && npm run lint --workspace=@nestmate/api && npm run lint --workspace=@nestmate/web",
+    "typecheck": "npm run typecheck --workspace=@nestmate/shared && npm run typecheck --workspace=@nestmate/api && npm run typecheck --workspace=@nestmate/web",
+    "test": "npm run test --workspace=@nestmate/shared && npm run test --workspace=@nestmate/api",
+    "test:e2e": "npm run test:e2e --workspace=@nestmate/api",
+    "prisma:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "prisma:migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
+    "prisma:migrate:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "seed:admin": "npm run seed:admin --workspace=@nestmate/api",
+    "seed:demo": "npm run seed:demo --workspace=@nestmate/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

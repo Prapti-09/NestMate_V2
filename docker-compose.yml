@@ -1,0 +1,57 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: nestmate-v2-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: nestmate_v2
+      MYSQL_USER: nestmate_v2
+      MYSQL_PASSWORD: change_me_db_password
+      MYSQL_ROOT_PASSWORD: change_me_root_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_v2_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pchange_me_root_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    container_name: nestmate-v2-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://nestmate_v2:change_me_db_password@mysql:3306/nestmate_v2
+      API_PORT: 4000
+    ports:
+      - "4000:4000"
+    volumes:
+      - api_storage:/app/storage
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    container_name: nestmate-v2-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+      NEXT_PUBLIC_APP_NAME: NestMate 2.0
+    ports:
+      - "3000:3000"
+
+volumes:
+  mysql_v2_data:
+  api_storage:

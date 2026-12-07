@@ -1,0 +1,44 @@
+{
+  "manifestVersion": "1.0.0",
+  "reviewedAt": "2026-12-01",
+  "policy": "External Kaggle archives are NOT bundled or redistributed in NestMate 2.0 public deployments until exact dataset licences and source terms are verified by the project owner.",
+  "archives": [
+    {
+      "archiveName": "archive (1).zip",
+      "kaggleUrl": "PENDING_OWNER_VERIFICATION",
+      "creator": "PENDING_OWNER_VERIFICATION",
+      "licence": "UNVERIFIED",
+      "downloadDate": "2026-12-01",
+      "observedContents": "mumbai.csv (9,514 rows, 55 columns, 2023-era records, no image URL column), plus gurgaon_10k.csv, hyderabad.csv, kolkata.csv, facets CSVs.",
+      "permittedUses": "Internal research and locality/taxonomy reference only; never treat as current rental availability.",
+      "reviewStatus": "BLOCKED_FOR_PUBLIC_USE"
+    },
+    {
+      "archiveName": "archive (2).zip",
+      "kaggleUrl": "PENDING_OWNER_VERIFICATION",
+      "creator": "PENDING_OWNER_VERIFICATION",
+      "licence": "UNVERIFIED",
+      "downloadDate": "2026-12-01",
+      "observedContents": "864 JPG images (Boston=430, Berlin=233, Seattle=201). No Mumbai-specific imagery.",
+      "permittedUses": "Not used in public product; never represent non-Mumbai photos as Mumbai property photos.",
+      "reviewStatus": "BLOCKED_FOR_PUBLIC_USE"
+    },
+    {
+      "archiveName": "archive.zip",
+      "kaggleUrl": "PENDING_OWNER_VERIFICATION",
+      "creator": "PENDING_OWNER_VERIFICATION",
+      "licence": "UNVERIFIED",
+      "downloadDate": "2026-12-01",
+      "observedContents": "71,938 sale-price-style Mumbai records; no rental amount or availability field.",
+      "permittedUses": "Internal locality/property-type taxonomy QA only.",
+      "reviewStatus": "BLOCKED_FOR_PUBLIC_USE"
+    }
+  ],
+  "demoDataStrategy": {
+    "script": "apps/api/src/scripts/seed-demo.ts",
+    "isSynthetic": true,
+    "usesNeutralPlaceholders": true,
+    "isolatedFlag": "isDemo=true",
+    "productionGuard": "Throws if NODE_ENV=production or ALLOW_DEMO_SEED !== 'true'"
+  }
+}

@@ -1,0 +1,62 @@
+name: NestMate 2.0 CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_password
+          MYSQL_DATABASE: nestmate_v2_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -proot_ci_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: mysql://root:root_ci_password@127.0.0.1:3306/nestmate_v2_test
+      SESSION_SECRET: ci-session-secret-not-for-production-use-0123456789abcdef
+      CSRF_SECRET: ci-csrf-secret-not-for-production-use-0123456789abcdef
+      NODE_ENV: test
+      ALLOW_DEMO_SEED: "true"
+      SUPER_ADMIN_EMAIL: admin@nestmate.local
+      SUPER_ADMIN_PASSWORD: CiAdminPassword123!
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & run migrations
+        run: |
+          npm run prisma:generate
+          npx prisma migrate deploy --schema=prisma/schema.prisma
+
+      - name: Build shared package & typecheck
+        run: |
+          npm run build --workspace=@nestmate/shared
+          npm run typecheck
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run unit & acceptance tests
+        run: npm test
+
+      - name: Build API and Web
+        run: npm run build

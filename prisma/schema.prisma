@@ -1,0 +1,1355 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  STUDENT
+  OWNER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VerificationCodeChannel {
+  EMAIL
+  PHONE
+  PASSWORD_RESET
+}
+
+enum VerificationStatus {
+  UNSUBMITTED
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  VERIFIED
+  REJECTED
+}
+
+enum VerificationDocumentType {
+  IDENTITY_PROOF
+  OWNERSHIP_PROOF
+  AUTHORIZATION_LETTER
+  OTHER
+}
+
+enum PropertyType {
+  PG
+  PRIVATE_ROOM
+  APARTMENT
+}
+
+enum RentalOfferType {
+  ROOM_WISE
+  WHOLE_PROPERTY
+}
+
+enum OccupancyType {
+  SINGLE
+  DOUBLE
+  SHARED
+  ENTIRE_UNIT
+}
+
+enum FurnishingType {
+  UNFURNISHED
+  SEMI_FURNISHED
+  FULLY_FURNISHED
+}
+
+enum PropertyStatus {
+  DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+  ARCHIVED
+}
+
+enum RentalRequestStatus {
+  PENDING
+  UNDER_REVIEW
+  INFORMATION_REQUESTED
+  AWAITING_STUDENT_CONFIRMATION
+  CONFIRMED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum TenancyStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum CancellationStatus {
+  PENDING
+  AGREED
+  DECLINED
+  DISPUTED
+}
+
+enum RentDueStatus {
+  DUE
+  PARTIAL
+  PAID
+  OVERDUE
+  DISPUTED
+  WAIVED
+}
+
+enum PaymentRecordStatus {
+  RECORDED_UNVERIFIED
+  OWNER_VERIFIED
+  DISPUTED
+  REJECTED
+}
+
+enum DepositStatus {
+  EXPECTED
+  HELD
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FORFEITED
+}
+
+enum DepositTransactionType {
+  RECEIVED
+  DEDUCTION
+  ADJUSTMENT
+  REFUND
+}
+
+enum BillAllocationRule {
+  EQUAL_SPLIT
+  PERCENTAGE
+  USAGE_BASED
+  FIXED_AMOUNT
+}
+
+enum NotificationType {
+  RENTAL_REQUEST_NEW
+  RENTAL_REQUEST_STATUS
+  INFO_REQUESTED
+  NEW_MESSAGE
+  BOOKING_CONFIRMED
+  MOVE_IN_REMINDER
+  RENT_DUE
+  RENT_OVERDUE
+  PAYMENT_UPDATED
+  LISTING_DECISION
+  VERIFICATION_RESULT
+  COMPLAINT_UPDATE
+  SECURITY_NOTICE
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  SKIPPED
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACTION_REQUIRED
+  RESOLVED
+  CLOSED
+}
+
+enum ComplaintCategory {
+  FAKE_LISTING
+  MISLEADING_DETAILS
+  SUSPICIOUS_BEHAVIOUR
+  HARASSMENT
+  INAPPROPRIATE_MESSAGE
+  INAPPROPRIATE_REVIEW
+  FINANCIAL_DISPUTE
+  PLATFORM_MISUSE
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+  REMOVED
+}
+
+// ==========================================
+// 1. IDENTITY DOMAIN
+// ==========================================
+
+model User {
+  id                  String        @id @default(uuid()) @db.VarChar(36)
+  email               String        @unique @db.VarChar(160)
+  phone               String?       @unique @db.VarChar(24)
+  fullName            String        @map("full_name") @db.VarChar(120)
+  passwordHash        String        @map("password_hash") @db.VarChar(255)
+  role                UserRole
+  status              AccountStatus @default(ACTIVE)
+  emailVerifiedAt     DateTime?     @map("email_verified_at") @db.DateTime(3)
+  phoneVerifiedAt     DateTime?     @map("phone_verified_at") @db.DateTime(3)
+  mustChangePassword  Boolean       @default(false) @map("must_change_password")
+  mfaRecommended      Boolean       @default(false) @map("mfa_recommended")
+  lastLoginAt         DateTime?     @map("last_login_at") @db.DateTime(3)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  studentProfile          StudentProfile?
+  ownerProfile            OwnerProfile?
+  sessions                Session[]
+  verificationCodes       VerificationCode[]
+  verificationDocuments   VerificationDocument[]
+  ownerVerifications      OwnerVerification[]      @relation("OwnerVerificationOwner")
+  reviewedOwnerVerifs     OwnerVerification[]      @relation("OwnerVerificationReviewer")
+  reviewedPropertyVerifs  PropertyVerification[]   @relation("PropertyVerificationReviewer")
+  verificationEvents      VerificationEvent[]
+  ownedProperties         Property[]
+  savedProperties         SavedProperty[]
+  studentRequests         RentalRequest[]          @relation("StudentRequests")
+  requestHistoryChanges   RequestHistory[]
+  proposedTerms           ProposedTerms[]
+  studentBookings         Booking[]                @relation("StudentBookings")
+  ownerBookings           Booking[]                @relation("OwnerBookings")
+  cancellationRequests    CancellationRequest[]    @relation("CancellationRequester")
+  cancellationResponses   CancellationRequest[]    @relation("CancellationResponder")
+  studentTenancies        Tenancy[]                @relation("StudentTenancies")
+  ownerTenancies          Tenancy[]                @relation("OwnerTenancies")
+  tenancyEvents           TenancyEvent[]
+  tenantHistory           TenantHistory[]
+  paymentEvidences        PaymentEvidence[]
+  verifiedPayments        RentPayment[]            @relation("PaymentVerifier")
+  recordedPayments        RentPayment[]            @relation("PaymentRecorder")
+  depositTransactions     DepositTransaction[]
+  studentExpenses         StudentExpense[]
+  conversationMemberships ConversationMember[]
+  sentMessages            Message[]
+  messageReports          MessageReport[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference?
+  complaintsFiled         Complaint[]              @relation("ComplaintReporter")
+  complaintsAssigned      Complaint[]              @relation("ComplaintAdmin")
+  moderationActions       ModerationAction[]       @relation("ModerationActor")
+  auditLogs               AuditLog[]
+  reviewsWritten          Review[]                 @relation("ReviewAuthor")
+  reviewReports           ReviewReport[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model StudentProfile {
+  id                       String   @id @default(uuid()) @db.VarChar(36)
+  userId                   String   @unique @map("user_id") @db.VarChar(36)
+  collegeName              String?  @map("college_name") @db.VarChar(160)
+  courseYear               String?  @map("course_year") @db.VarChar(80)
+  preferredLocalitiesJson  Json?    @map("preferred_localities_json")
+  budgetMinInr             Decimal? @map("budget_min_inr") @db.Decimal(12, 2)
+  budgetMaxInr             Decimal? @map("budget_max_inr") @db.Decimal(12, 2)
+  bio                      String?  @db.Text
+  emergencyContactName     String?  @map("emergency_contact_name") @db.VarChar(120)
+  emergencyContactRelation String?  @map("emergency_contact_relation") @db.VarChar(60)
+  createdAt                DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
+}
+
+model OwnerProfile {
+  id                                 String             @id @default(uuid()) @db.VarChar(36)
+  userId                             String             @unique @map("user_id") @db.VarChar(36)
+  displayName                        String             @map("display_name") @db.VarChar(120)
+  bio                                String?            @db.Text
+  addressLine                        String?            @map("address_line") @db.VarChar(240)
+  locality                           String?            @db.VarChar(80)
+  verificationStatus                 VerificationStatus @default(UNSUBMITTED) @map("verification_status")
+  verifiedAt                         DateTime?          @map("verified_at") @db.DateTime(3)
+  allowPhoneDisclosureOnConfirmation Boolean            @default(false) @map("allow_phone_disclosure_on_confirmation")
+  createdAt                          DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                          DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([verificationStatus])
+  @@map("owner_profiles")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.VarChar(36)
+  userId    String    @map("user_id") @db.VarChar(36)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  csrfToken String    @map("csrf_token") @db.VarChar(128)
+  userAgent String?   @map("user_agent") @db.VarChar(300)
+  ipAddress String?   @map("ip_address") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+model VerificationCode {
+  id         String                  @id @default(uuid()) @db.VarChar(36)
+  userId     String                  @map("user_id") @db.VarChar(36)
+  channel    VerificationCodeChannel
+  target     String                  @db.VarChar(160)
+  codeHash   String                  @map("code_hash") @db.VarChar(128)
+  attempts   Int                     @default(0)
+  expiresAt  DateTime                @map("expires_at") @db.DateTime(3)
+  consumedAt DateTime?               @map("consumed_at") @db.DateTime(3)
+  createdAt  DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channel, expiresAt])
+  @@map("verification_codes")
+}
+
+// ==========================================
+// 2. VERIFICATION DOMAIN
+// ==========================================
+
+model VerificationDocument {
+  id           String                   @id @default(uuid()) @db.VarChar(36)
+  ownerId      String                   @map("owner_id") @db.VarChar(36)
+  propertyId   String?                  @map("property_id") @db.VarChar(36)
+  documentType VerificationDocumentType @map("document_type")
+  originalName String                   @map("original_name") @db.VarChar(200)
+  mimeType     String                   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int                      @map("size_bytes")
+  storageKey   String                   @map("storage_key") @db.VarChar(300)
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, propertyId])
+  @@map("verification_documents")
+}
+
+model OwnerVerification {
+  id             String             @id @default(uuid()) @db.VarChar(36)
+  ownerId        String             @map("owner_id") @db.VarChar(36)
+  status         VerificationStatus @default(PENDING_REVIEW)
+  submissionNote String?            @map("submission_note") @db.Text
+  reviewerId     String?            @map("reviewer_id") @db.VarChar(36)
+  reviewedAt     DateTime?          @map("reviewed_at") @db.DateTime(3)
+  decisionReason String?            @map("decision_reason") @db.Text
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  owner    User                @relation("OwnerVerificationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewer User?               @relation("OwnerVerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  events   VerificationEvent[]
+
+  @@index([ownerId, status])
+  @@map("owner_verifications")
+}
+
+model PropertyVerification {
+  id             String         @id @default(uuid()) @db.VarChar(36)
+  propertyId     String         @map("property_id") @db.VarChar(36)
+  status         PropertyStatus @default(PENDING_REVIEW)
+  submissionNote String?        @map("submission_note") @db.Text
+  reviewerId     String?        @map("reviewer_id") @db.VarChar(36)
+  reviewedAt     DateTime?      @map("reviewed_at") @db.DateTime(3)
+  decisionReason String?        @map("decision_reason") @db.Text
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  property Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reviewer User?               @relation("PropertyVerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  events   VerificationEvent[]
+
+  @@index([propertyId, status])
+  @@map("property_verifications")
+}
+
+model VerificationEvent {
+  id                     String   @id @default(uuid()) @db.VarChar(36)
+  ownerVerificationId    String?  @map("owner_verification_id") @db.VarChar(36)
+  propertyVerificationId String?  @map("property_verification_id") @db.VarChar(36)
+  actorId                String   @map("actor_id") @db.VarChar(36)
+  previousStatus         String?  @map("previous_status") @db.VarChar(40)
+  newStatus              String   @map("new_status") @db.VarChar(40)
+  note                   String?  @db.Text
+  createdAt              DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  ownerVerification    OwnerVerification?    @relation(fields: [ownerVerificationId], references: [id], onDelete: Cascade)
+  propertyVerification PropertyVerification? @relation(fields: [propertyVerificationId], references: [id], onDelete: Cascade)
+  actor                User                  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([ownerVerificationId])
+  @@index([propertyVerificationId])
+  @@map("verification_events")
+}
+
+// ==========================================
+// 3. PROPERTY DOMAIN
+// ==========================================
+
+model Property {
+  id                      String          @id @default(uuid()) @db.VarChar(36)
+  ownerId                 String          @map("owner_id") @db.VarChar(36)
+  title                   String          @db.VarChar(160)
+  slug                    String          @unique @db.VarChar(191)
+  description             String          @db.Text
+  propertyType            PropertyType    @map("property_type")
+  rentalOfferType         RentalOfferType @default(ROOM_WISE) @map("rental_offer_type")
+  locality                String          @db.VarChar(100)
+  pinCode                 String          @map("pin_code") @db.VarChar(10)
+  addressLine             String          @map("address_line") @db.VarChar(300)
+  addressDisclosurePolicy String          @default("LOCALITY_ONLY_PUBLIC") @map("address_disclosure_policy") @db.VarChar(40)
+  latitude                Decimal?        @db.Decimal(9, 6)
+  longitude               Decimal?        @db.Decimal(9, 6)
+  isLocationApprox        Boolean         @default(false) @map("is_location_approx")
+  furnishing              FurnishingType
+  minimumStayMonths       Int             @default(1) @map("minimum_stay_months")
+  houseRules              String?         @map("house_rules") @db.Text
+  status                  PropertyStatus  @default(DRAFT)
+  lastDecisionReason      String?         @map("last_decision_reason") @db.Text
+  isDemo                  Boolean         @default(false) @map("is_demo")
+  demoBatchTag            String?         @map("demo_batch_tag") @db.VarChar(80)
+  publishedAt             DateTime?       @map("published_at") @db.DateTime(3)
+  archivedAt              DateTime?       @map("archived_at") @db.DateTime(3)
+  createdAt               DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt               DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  owner                 User                   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rooms                 Room[]
+  images                PropertyImage[]
+  amenities             PropertyAmenity[]
+  verifications         PropertyVerification[]
+  verificationDocuments VerificationDocument[]
+  savedBy               SavedProperty[]
+  rentalRequests        RentalRequest[]
+  bookings              Booking[]
+  tenancies             Tenancy[]
+  utilityBills          UtilityBill[]
+  conversations         Conversation[]
+  reviews               Review[]
+
+  @@index([ownerId, status])
+  @@index([status, isDemo, locality])
+  @@index([propertyType, status])
+  @@map("properties")
+}
+
+model Room {
+  id                  String         @id @default(uuid()) @db.VarChar(36)
+  propertyId          String         @map("property_id") @db.VarChar(36)
+  name                String         @db.VarChar(80)
+  isWholePropertyUnit Boolean        @default(false) @map("is_whole_property_unit")
+  occupancyType       OccupancyType  @map("occupancy_type")
+  capacity            Int            @default(1)
+  monthlyRentInr      Decimal        @map("monthly_rent_inr") @db.Decimal(12, 2)
+  securityDepositInr  Decimal        @map("security_deposit_inr") @db.Decimal(12, 2)
+  currency            String         @default("INR") @db.VarChar(3)
+  furnishing          FurnishingType
+  status              RoomStatus     @default(AVAILABLE)
+  description         String?        @db.Text
+  archivedAt          DateTime?      @map("archived_at") @db.DateTime(3)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  property       Property        @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  amenities      RoomAmenity[]
+  blockouts      RoomBlockout[]
+  rentalRequests RentalRequest[]
+  bookings       Booking[]
+  tenancies      Tenancy[]
+
+  @@index([propertyId, status])
+  @@index([monthlyRentInr])
+  @@map("rooms")
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  propertyId String   @map("property_id") @db.VarChar(36)
+  storageKey String   @map("storage_key") @db.VarChar(300)
+  publicUrl  String   @map("public_url") @db.VarChar(500)
+  caption    String?  @db.VarChar(160)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isCover    Boolean  @default(false) @map("is_cover")
+  isDemo     Boolean  @default(false) @map("is_demo")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+  @@map("property_images")
+}
+
+model Amenity {
+  id       String @id @default(uuid()) @db.VarChar(36)
+  code     String @unique @db.VarChar(60)
+  label    String @db.VarChar(100)
+  category String @db.VarChar(60)
+
+  propertyAmenities PropertyAmenity[]
+  roomAmenities     RoomAmenity[]
+
+  @@map("amenities")
+}
+
+model PropertyAmenity {
+  propertyId String @map("property_id") @db.VarChar(36)
+  amenityId  String @map("amenity_id") @db.VarChar(36)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, amenityId])
+  @@map("property_amenities")
+}
+
+model RoomAmenity {
+  roomId    String @map("room_id") @db.VarChar(36)
+  amenityId String @map("amenity_id") @db.VarChar(36)
+
+  room    Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, amenityId])
+  @@map("room_amenities")
+}
+
+model RoomBlockout {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  roomId    String   @map("room_id") @db.VarChar(36)
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  reason    String   @db.VarChar(300)
+  createdBy String   @map("created_by") @db.VarChar(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, startDate, endDate])
+  @@map("room_blockouts")
+}
+
+// ==========================================
+// 4. DISCOVERY & REVIEWS DOMAIN
+// ==========================================
+
+model SavedProperty {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  studentId  String   @map("student_id") @db.VarChar(36)
+  propertyId String   @map("property_id") @db.VarChar(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  student  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, propertyId])
+  @@map("saved_properties")
+}
+
+model Review {
+  id         String       @id @default(uuid()) @db.VarChar(36)
+  tenancyId  String       @unique @map("tenancy_id") @db.VarChar(36)
+  propertyId String       @map("property_id") @db.VarChar(36)
+  studentId  String       @map("student_id") @db.VarChar(36)
+  rating     Int
+  title      String       @db.VarChar(120)
+  comment    String       @db.Text
+  status     ReviewStatus @default(PUBLISHED)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenancy  Tenancy        @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  property Property       @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  student  User           @relation("ReviewAuthor", fields: [studentId], references: [id], onDelete: Restrict)
+  reports  ReviewReport[]
+
+  @@index([propertyId, status])
+  @@map("reviews")
+}
+
+model ReviewReport {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  reviewId   String   @map("review_id") @db.VarChar(36)
+  reporterId String   @map("reporter_id") @db.VarChar(36)
+  reason     String   @db.Text
+  status     String   @default("OPEN") @db.VarChar(30)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter User   @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@index([reviewId, status])
+  @@map("review_reports")
+}
+
+// ==========================================
+// 5. RENTAL LIFECYCLE DOMAIN
+// ==========================================
+
+model RentalRequest {
+  id                  String              @id @default(uuid()) @db.VarChar(36)
+  studentId           String              @map("student_id") @db.VarChar(36)
+  propertyId          String              @map("property_id") @db.VarChar(36)
+  roomId              String              @map("room_id") @db.VarChar(36)
+  moveInDate          DateTime            @map("move_in_date") @db.Date
+  moveOutDate         DateTime            @map("move_out_date") @db.Date
+  expectedMonths      Int                 @map("expected_months")
+  requestedRentInr    Decimal             @map("requested_rent_inr") @db.Decimal(12, 2)
+  requestedDepositInr Decimal             @map("requested_deposit_inr") @db.Decimal(12, 2)
+  currency            String              @default("INR") @db.VarChar(3)
+  budgetMonthlyInr    Decimal?            @map("budget_monthly_inr") @db.Decimal(12, 2)
+  studentMessage      String?             @map("student_message") @db.Text
+  status              RentalRequestStatus @default(PENDING)
+  ownerAcceptExpiresAt DateTime?          @map("owner_accept_expires_at") @db.DateTime(3)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  student       User             @relation("StudentRequests", fields: [studentId], references: [id], onDelete: Restrict)
+  property      Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room          Room             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  history       RequestHistory[]
+  proposedTerms ProposedTerms[]
+  booking       Booking?
+
+  @@index([studentId, status])
+  @@index([propertyId, status])
+  @@index([roomId, status])
+  @@map("rental_requests")
+}
+
+model RequestHistory {
+  id              String               @id @default(uuid()) @db.VarChar(36)
+  rentalRequestId String               @map("rental_request_id") @db.VarChar(36)
+  actorId         String               @map("actor_id") @db.VarChar(36)
+  previousStatus  RentalRequestStatus? @map("previous_status")
+  newStatus       RentalRequestStatus  @map("new_status")
+  reason          String?              @db.Text
+  termsVersion    Int?                 @map("terms_version")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+
+  rentalRequest RentalRequest @relation(fields: [rentalRequestId], references: [id], onDelete: Cascade)
+  actor         User          @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([rentalRequestId, createdAt])
+  @@map("request_history")
+}
+
+model ProposedTerms {
+  id                 String    @id @default(uuid()) @db.VarChar(36)
+  rentalRequestId    String    @map("rental_request_id") @db.VarChar(36)
+  version            Int
+  proposedById       String    @map("proposed_by_id") @db.VarChar(36)
+  monthlyRentInr     Decimal   @map("monthly_rent_inr") @db.Decimal(12, 2)
+  securityDepositInr Decimal   @map("security_deposit_inr") @db.Decimal(12, 2)
+  currency           String    @default("INR") @db.VarChar(3)
+  moveInDate         DateTime  @map("move_in_date") @db.Date
+  moveOutDate        DateTime  @map("move_out_date") @db.Date
+  rentDueDay         Int       @default(5) @map("rent_due_day")
+  houseRulesSnapshot String?   @map("house_rules_snapshot") @db.Text
+  additionalTerms    String?   @map("additional_terms") @db.Text
+  isActive           Boolean   @default(true) @map("is_active")
+  studentAgreedAt    DateTime? @map("student_agreed_at") @db.DateTime(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  rentalRequest RentalRequest @relation(fields: [rentalRequestId], references: [id], onDelete: Cascade)
+  proposedBy    User          @relation(fields: [proposedById], references: [id], onDelete: Restrict)
+
+  @@unique([rentalRequestId, version])
+  @@map("proposed_terms")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.VarChar(36)
+  rentalRequestId String        @unique @map("rental_request_id") @db.VarChar(36)
+  studentId       String        @map("student_id") @db.VarChar(36)
+  ownerId         String        @map("owner_id") @db.VarChar(36)
+  propertyId      String        @map("property_id") @db.VarChar(36)
+  roomId          String        @map("room_id") @db.VarChar(36)
+  startDate       DateTime      @map("start_date") @db.Date
+  endDate         DateTime      @map("end_date") @db.Date
+  status          BookingStatus @default(CONFIRMED)
+  confirmedAt     DateTime      @default(now()) @map("confirmed_at") @db.DateTime(3)
+  cancelledAt     DateTime?     @map("cancelled_at") @db.DateTime(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  rentalRequest RentalRequest         @relation(fields: [rentalRequestId], references: [id], onDelete: Restrict)
+  student       User                  @relation("StudentBookings", fields: [studentId], references: [id], onDelete: Restrict)
+  owner         User                  @relation("OwnerBookings", fields: [ownerId], references: [id], onDelete: Restrict)
+  property      Property              @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room          Room                  @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  terms         BookingTerms[]
+  tenancy       Tenancy?
+  cancellations CancellationRequest[]
+
+  @@index([roomId, status, startDate, endDate])
+  @@index([studentId, status])
+  @@index([ownerId, status])
+  @@map("bookings")
+}
+
+model BookingTerms {
+  id                 String   @id @default(uuid()) @db.VarChar(36)
+  bookingId          String   @map("booking_id") @db.VarChar(36)
+  version            Int      @default(1)
+  monthlyRentInr     Decimal  @map("monthly_rent_inr") @db.Decimal(12, 2)
+  securityDepositInr Decimal  @map("security_deposit_inr") @db.Decimal(12, 2)
+  currency           String   @default("INR") @db.VarChar(3)
+  startDate          DateTime @map("start_date") @db.Date
+  endDate            DateTime @map("end_date") @db.Date
+  rentDueDay         Int      @map("rent_due_day")
+  prorationPolicy    String   @default("ACTUAL_DAYS") @map("proration_policy") @db.VarChar(40)
+  houseRulesSnapshot String?  @map("house_rules_snapshot") @db.Text
+  additionalTerms    String?  @map("additional_terms") @db.Text
+  agreedByStudentAt  DateTime @map("agreed_by_student_at") @db.DateTime(3)
+  agreedByOwnerAt    DateTime @map("agreed_by_owner_at") @db.DateTime(3)
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, version])
+  @@map("booking_terms")
+}
+
+model CancellationRequest {
+  id              String             @id @default(uuid()) @db.VarChar(36)
+  bookingId       String             @map("booking_id") @db.VarChar(36)
+  tenancyId       String?            @map("tenancy_id") @db.VarChar(36)
+  requestedById   String             @map("requested_by_id") @db.VarChar(36)
+  proposedEndDate DateTime           @map("proposed_end_date") @db.Date
+  reason          String             @db.Text
+  status          CancellationStatus @default(PENDING)
+  respondedById   String?            @map("responded_by_id") @db.VarChar(36)
+  responseNote    String?            @map("response_note") @db.Text
+  respondedAt     DateTime?          @map("responded_at") @db.DateTime(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  tenancy     Tenancy? @relation(fields: [tenancyId], references: [id], onDelete: SetNull)
+  requestedBy User     @relation("CancellationRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  respondedBy User?    @relation("CancellationResponder", fields: [respondedById], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, status])
+  @@map("cancellation_requests")
+}
+
+// ==========================================
+// 6. TENANCY DOMAIN
+// ==========================================
+
+model Tenancy {
+  id                 String        @id @default(uuid()) @db.VarChar(36)
+  bookingId          String        @unique @map("booking_id") @db.VarChar(36)
+  studentId          String        @map("student_id") @db.VarChar(36)
+  ownerId            String        @map("owner_id") @db.VarChar(36)
+  propertyId         String        @map("property_id") @db.VarChar(36)
+  roomId             String        @map("room_id") @db.VarChar(36)
+  startDate          DateTime      @map("start_date") @db.Date
+  endDate            DateTime      @map("end_date") @db.Date
+  actualMoveInAt     DateTime?     @map("actual_move_in_at") @db.DateTime(3)
+  actualMoveOutAt    DateTime?     @map("actual_move_out_at") @db.DateTime(3)
+  monthlyRentInr     Decimal       @map("monthly_rent_inr") @db.Decimal(12, 2)
+  securityDepositInr Decimal       @map("security_deposit_inr") @db.Decimal(12, 2)
+  currency           String        @default("INR") @db.VarChar(3)
+  rentDueDay         Int           @default(5) @map("rent_due_day")
+  status             TenancyStatus @default(SCHEDULED)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  booking              Booking               @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  student              User                  @relation("StudentTenancies", fields: [studentId], references: [id], onDelete: Restrict)
+  owner                User                  @relation("OwnerTenancies", fields: [ownerId], references: [id], onDelete: Restrict)
+  property             Property              @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room                 Room                  @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  documents            TenancyDocument[]
+  events               TenancyEvent[]
+  history              TenantHistory[]
+  cancellations        CancellationRequest[]
+  rentSchedules        RentSchedule[]
+  rentDues             RentDue[]
+  securityDeposit      SecurityDeposit?
+  billAllocations      BillAllocation[]
+  studentExpenses      StudentExpense[]
+  financialDocuments   FinancialDocument[]
+  review               Review?
+
+  @@index([studentId, status])
+  @@index([ownerId, status])
+  @@index([roomId, status])
+  @@map("tenancies")
+}
+
+model TenancyDocument {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  tenancyId    String   @map("tenancy_id") @db.VarChar(36)
+  uploadedById String   @map("uploaded_by_id") @db.VarChar(36)
+  title        String   @db.VarChar(160)
+  documentType String   @map("document_type") @db.VarChar(60)
+  originalName String   @map("original_name") @db.VarChar(200)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key") @db.VarChar(300)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  @@index([tenancyId])
+  @@map("tenancy_documents")
+}
+
+model TenancyEvent {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  tenancyId String   @map("tenancy_id") @db.VarChar(36)
+  actorId   String   @map("actor_id") @db.VarChar(36)
+  eventType String   @map("event_type") @db.VarChar(60)
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  actor   User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([tenancyId, createdAt])
+  @@map("tenancy_events")
+}
+
+model TenantHistory {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  tenancyId   String   @map("tenancy_id") @db.VarChar(36)
+  studentId   String   @map("student_id") @db.VarChar(36)
+  summary     String   @db.Text
+  recordedAt  DateTime @default(now()) @map("recorded_at") @db.DateTime(3)
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, recordedAt])
+  @@map("tenant_history")
+}
+
+// ==========================================
+// 7. NESTLEDGER FINANCE DOMAIN
+// ==========================================
+
+model RentSchedule {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  tenancyId       String   @map("tenancy_id") @db.VarChar(36)
+  monthlyRentInr  Decimal  @map("monthly_rent_inr") @db.Decimal(12, 2)
+  currency        String   @default("INR") @db.VarChar(3)
+  dueDay          Int      @map("due_day")
+  prorationPolicy String   @default("ACTUAL_DAYS") @map("proration_policy") @db.VarChar(40)
+  startDate       DateTime @map("start_date") @db.Date
+  endDate         DateTime @map("end_date") @db.Date
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenancy  Tenancy   @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  rentDues RentDue[]
+
+  @@index([tenancyId, isActive])
+  @@map("rent_schedules")
+}
+
+model RentDue {
+  id                String        @id @default(uuid()) @db.VarChar(36)
+  tenancyId         String        @map("tenancy_id") @db.VarChar(36)
+  rentScheduleId    String        @map("rent_schedule_id") @db.VarChar(36)
+  periodMonth       String        @map("period_month") @db.VarChar(7)
+  dueDate           DateTime      @map("due_date") @db.Date
+  originalAmountInr Decimal       @map("original_amount_inr") @db.Decimal(12, 2)
+  adjustedAmountInr Decimal       @map("adjusted_amount_inr") @db.Decimal(12, 2)
+  paidAmountInr     Decimal       @default(0) @map("paid_amount_inr") @db.Decimal(12, 2)
+  currency          String        @default("INR") @db.VarChar(3)
+  status            RentDueStatus @default(DUE)
+  adjustmentReason  String?       @map("adjustment_reason") @db.Text
+  adjustedById      String?       @map("adjusted_by_id") @db.VarChar(36)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenancy      Tenancy           @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  rentSchedule RentSchedule      @relation(fields: [rentScheduleId], references: [id], onDelete: Restrict)
+  payments     RentPayment[]
+  evidences    PaymentEvidence[]
+
+  @@unique([tenancyId, periodMonth])
+  @@index([tenancyId, status])
+  @@map("rent_dues")
+}
+
+model RentPayment {
+  id              String              @id @default(uuid()) @db.VarChar(36)
+  rentDueId       String              @map("rent_due_id") @db.VarChar(36)
+  recordedById    String              @map("recorded_by_id") @db.VarChar(36)
+  verifiedById    String?             @map("verified_by_id") @db.VarChar(36)
+  amountInr       Decimal             @map("amount_inr") @db.Decimal(12, 2)
+  currency        String              @default("INR") @db.VarChar(3)
+  paymentDate     DateTime            @map("payment_date") @db.Date
+  methodLabel     String              @map("method_label") @db.VarChar(60)
+  referenceNumber String?             @map("reference_number") @db.VarChar(120)
+  status          PaymentRecordStatus @default(RECORDED_UNVERIFIED)
+  note            String?             @db.Text
+  verifiedAt      DateTime?           @map("verified_at") @db.DateTime(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  rentDue    RentDue           @relation(fields: [rentDueId], references: [id], onDelete: Restrict)
+  recordedBy User              @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  verifiedBy User?             @relation("PaymentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  evidences  PaymentEvidence[]
+
+  @@index([rentDueId, status])
+  @@map("rent_payments")
+}
+
+model PaymentEvidence {
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  rentDueId     String   @map("rent_due_id") @db.VarChar(36)
+  rentPaymentId String?  @map("rent_payment_id") @db.VarChar(36)
+  uploadedById  String   @map("uploaded_by_id") @db.VarChar(36)
+  originalName  String   @map("original_name") @db.VarChar(200)
+  mimeType      String   @map("mime_type") @db.VarChar(100)
+  sizeBytes     Int      @map("size_bytes")
+  storageKey    String   @map("storage_key") @db.VarChar(300)
+  note          String?  @db.VarChar(500)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  rentDue     RentDue      @relation(fields: [rentDueId], references: [id], onDelete: Restrict)
+  rentPayment RentPayment? @relation(fields: [rentPaymentId], references: [id], onDelete: SetNull)
+  uploadedBy  User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([rentDueId])
+  @@map("payment_evidence")
+}
+
+model SecurityDeposit {
+  id          String        @id @default(uuid()) @db.VarChar(36)
+  tenancyId   String        @unique @map("tenancy_id") @db.VarChar(36)
+  expectedInr Decimal       @map("expected_inr") @db.Decimal(12, 2)
+  receivedInr Decimal       @default(0) @map("received_inr") @db.Decimal(12, 2)
+  heldInr     Decimal       @default(0) @map("held_inr") @db.Decimal(12, 2)
+  adjustedInr Decimal       @default(0) @map("adjusted_inr") @db.Decimal(12, 2)
+  refundedInr Decimal       @default(0) @map("refunded_inr") @db.Decimal(12, 2)
+  currency    String        @default("INR") @db.VarChar(3)
+  status      DepositStatus @default(EXPECTED)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenancy      Tenancy              @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  transactions DepositTransaction[]
+
+  @@map("security_deposits")
+}
+
+model DepositTransaction {
+  id                String                 @id @default(uuid()) @db.VarChar(36)
+  securityDepositId String                 @map("security_deposit_id") @db.VarChar(36)
+  actorId           String                 @map("actor_id") @db.VarChar(36)
+  type              DepositTransactionType
+  amountInr         Decimal                @map("amount_inr") @db.Decimal(12, 2)
+  currency          String                 @default("INR") @db.VarChar(3)
+  transactionDate   DateTime               @map("transaction_date") @db.Date
+  reason            String                 @db.Text
+  referenceNote     String?                @map("reference_note") @db.VarChar(300)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+
+  securityDeposit SecurityDeposit @relation(fields: [securityDepositId], references: [id], onDelete: Restrict)
+  actor           User            @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([securityDepositId, transactionDate])
+  @@map("deposit_transactions")
+}
+
+model UtilityBill {
+  id             String             @id @default(uuid()) @db.VarChar(36)
+  propertyId     String             @map("property_id") @db.VarChar(36)
+  createdById    String             @map("created_by_id") @db.VarChar(36)
+  title          String             @db.VarChar(160)
+  category       String             @db.VarChar(60)
+  billingMonth   String             @map("billing_month") @db.VarChar(7)
+  totalAmountInr Decimal            @map("total_amount_inr") @db.Decimal(12, 2)
+  currency       String             @default("INR") @db.VarChar(3)
+  dueDate        DateTime           @map("due_date") @db.Date
+  allocationRule BillAllocationRule @map("allocation_rule")
+  note           String?            @db.Text
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  property    Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  allocations BillAllocation[]
+
+  @@index([propertyId, billingMonth])
+  @@map("utility_bills")
+}
+
+model BillAllocation {
+  id                String   @id @default(uuid()) @db.VarChar(36)
+  utilityBillId     String   @map("utility_bill_id") @db.VarChar(36)
+  tenancyId         String   @map("tenancy_id") @db.VarChar(36)
+  allocatedAmountInr Decimal @map("allocated_amount_inr") @db.Decimal(12, 2)
+  allocationBasis   String   @map("allocation_basis") @db.VarChar(120)
+  isPaid            Boolean  @default(false) @map("is_paid")
+  paidAt            DateTime? @map("paid_at") @db.DateTime(3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  utilityBill UtilityBill @relation(fields: [utilityBillId], references: [id], onDelete: Restrict)
+  tenancy     Tenancy     @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  @@unique([utilityBillId, tenancyId])
+  @@index([tenancyId, isPaid])
+  @@map("bill_allocations")
+}
+
+model StudentExpense {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  studentId   String   @map("student_id") @db.VarChar(36)
+  tenancyId   String?  @map("tenancy_id") @db.VarChar(36)
+  title       String   @db.VarChar(160)
+  category    String   @db.VarChar(60)
+  amountInr   Decimal  @map("amount_inr") @db.Decimal(12, 2)
+  currency    String   @default("INR") @db.VarChar(3)
+  expenseDate DateTime @map("expense_date") @db.Date
+  note        String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  student User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenancy Tenancy? @relation(fields: [tenancyId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, expenseDate])
+  @@map("student_expenses")
+}
+
+model FinancialDocument {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  tenancyId    String   @map("tenancy_id") @db.VarChar(36)
+  uploadedById String   @map("uploaded_by_id") @db.VarChar(36)
+  title        String   @db.VarChar(160)
+  originalName String   @map("original_name") @db.VarChar(200)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key") @db.VarChar(300)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  @@index([tenancyId])
+  @@map("financial_documents")
+}
+
+// ==========================================
+// 8. COMMUNICATION DOMAIN
+// ==========================================
+
+model Conversation {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  propertyId      String   @map("property_id") @db.VarChar(36)
+  rentalRequestId String?  @map("rental_request_id") @db.VarChar(36)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  property Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  members  ConversationMember[]
+  messages Message[]
+
+  @@index([propertyId, updatedAt])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  conversationId String    @map("conversation_id") @db.VarChar(36)
+  userId         String    @map("user_id") @db.VarChar(36)
+  lastReadAt     DateTime? @map("last_read_at") @db.DateTime(3)
+  isBlocked      Boolean   @default(false) @map("is_blocked")
+  joinedAt       DateTime  @default(now()) @map("joined_at") @db.DateTime(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  conversationId String    @map("conversation_id") @db.VarChar(36)
+  senderId       String    @map("sender_id") @db.VarChar(36)
+  body           String    @db.Text
+  isHidden       Boolean   @default(false) @map("is_hidden")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  conversation Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User            @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  reports      MessageReport[]
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model MessageReport {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  messageId  String   @map("message_id") @db.VarChar(36)
+  reporterId String   @map("reporter_id") @db.VarChar(36)
+  reason     String   @db.Text
+  status     String   @default("OPEN") @db.VarChar(30)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+
+  @@index([messageId, status])
+  @@map("message_reports")
+}
+
+// ==========================================
+// 9. NOTIFICATIONS DOMAIN
+// ==========================================
+
+model Notification {
+  id             String           @id @default(uuid()) @db.VarChar(36)
+  userId         String           @map("user_id") @db.VarChar(36)
+  type           NotificationType
+  title          String           @db.VarChar(160)
+  body           String           @db.Text
+  actionUrl      String?          @map("action_url") @db.VarChar(300)
+  idempotencyKey String           @unique @map("idempotency_key") @db.VarChar(160)
+  isMandatory    Boolean          @default(false) @map("is_mandatory")
+  readAt         DateTime?        @map("read_at") @db.DateTime(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id                   String   @id @default(uuid()) @db.VarChar(36)
+  userId               String   @unique @map("user_id") @db.VarChar(36)
+  emailRentalUpdates   Boolean  @default(true) @map("email_rental_updates")
+  emailMessages        Boolean  @default(true) @map("email_messages")
+  emailRentReminders   Boolean  @default(true) @map("email_rent_reminders")
+  inAppMarketingTips   Boolean  @default(true) @map("in_app_marketing_tips")
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model NotificationDelivery {
+  id               String              @id @default(uuid()) @db.VarChar(36)
+  notificationId   String              @map("notification_id") @db.VarChar(36)
+  channel          NotificationChannel
+  status           DeliveryStatus      @default(PENDING)
+  providerResponse String?             @map("provider_response") @db.VarChar(300)
+  attemptCount     Int                 @default(0) @map("attempt_count")
+  deliveredAt      DateTime?           @map("delivered_at") @db.DateTime(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status])
+  @@map("notification_deliveries")
+}
+
+// ==========================================
+// 10. ADMINISTRATION DOMAIN
+// ==========================================
+
+model Complaint {
+  id                String            @id @default(uuid()) @db.VarChar(36)
+  complaintCode     String            @unique @map("complaint_code") @db.VarChar(32)
+  reporterId        String            @map("reporter_id") @db.VarChar(36)
+  category          ComplaintCategory
+  subjectType       String            @map("subject_type") @db.VarChar(40)
+  subjectId         String?           @map("subject_id") @db.VarChar(100)
+  title             String            @db.VarChar(160)
+  description       String            @db.Text
+  status            ComplaintStatus   @default(SUBMITTED)
+  assignedAdminId   String?           @map("assigned_admin_id") @db.VarChar(36)
+  adminNote         String?           @map("admin_note") @db.Text
+  resolutionSummary String?           @map("resolution_summary") @db.Text
+  resolvedAt        DateTime?         @map("resolved_at") @db.DateTime(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  reporter      User                @relation("ComplaintReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  assignedAdmin User?               @relation("ComplaintAdmin", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  evidence      ComplaintEvidence[]
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@map("complaints")
+}
+
+model ComplaintEvidence {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  complaintId  String   @map("complaint_id") @db.VarChar(36)
+  originalName String   @map("original_name") @db.VarChar(200)
+  mimeType     String   @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key") @db.VarChar(300)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@map("complaint_evidence")
+}
+
+model ModerationAction {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  actorId    String   @map("actor_id") @db.VarChar(36)
+  targetType String   @map("target_type") @db.VarChar(40)
+  targetId   String   @map("target_id") @db.VarChar(36)
+  action     String   @db.VarChar(60)
+  reason     String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor User @relation("ModerationActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetId])
+  @@map("moderation_actions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  actorId    String?  @map("actor_id") @db.VarChar(36)
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(60)
+  entityId   String   @map("entity_id") @db.VarChar(64)
+  metadata   Json?
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model PlatformSetting {
+  key         String   @id @db.VarChar(80)
+  valueJson   Json     @map("value_json")
+  description String?  @db.VarChar(300)
+  updatedById String?  @map("updated_by_id") @db.VarChar(36)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("platform_settings")
+}
+
+// ==========================================
+// 11. NESTASSIST DOMAIN
+// ==========================================
+
+model ServiceCategory {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  slug        String   @unique @db.VarChar(60)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  listings ServiceListing[]
+
+  @@index([isActive, sortOrder])
+  @@map("service_categories")
+}
+
+model ServiceProvider {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  name         String   @unique @db.VarChar(120)
+  websiteUrl   String?  @map("website_url") @db.VarChar(300)
+  contactEmail String?  @map("contact_email") @db.VarChar(160)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  listings ServiceListing[]
+
+  @@map("service_providers")
+}
+
+model ServiceListing {
+  id               String   @id @default(uuid()) @db.VarChar(36)
+  categoryId       String   @map("category_id") @db.VarChar(36)
+  providerId       String   @map("provider_id") @db.VarChar(36)
+  title            String   @db.VarChar(160)
+  description      String   @db.Text
+  serviceAreasJson Json     @map("service_areas_json")
+  priceSummary     String?  @map("price_summary") @db.VarChar(120)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  category ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  provider ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  links    ServiceLink[]
+
+  @@index([categoryId, isActive])
+  @@map("service_listings")
+}
+
+model ServiceLink {
+  id               String   @id @default(uuid()) @db.VarChar(36)
+  serviceListingId String   @map("service_listing_id") @db.VarChar(36)
+  label            String   @default("Visit Provider Website") @db.VarChar(80)
+  externalUrl      String   @map("external_url") @db.VarChar(500)
+  outboundClicks   Int      @default(0) @map("outbound_clicks")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  serviceListing ServiceListing @relation(fields: [serviceListingId], references: [id], onDelete: Cascade)
+
+  @@index([serviceListingId])
+  @@map("service_links")
+}
